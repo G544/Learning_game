@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Select Mode</title>
+    <style>
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #282c34;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+        .mode-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 40px; /* Increase space between title and buttons */
+            font-size: 32px;
+            color: #61dafb;
+        }
+        .button-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr); /* 3 columns */
+            gap: 20px; /* Space between buttons */
+            justify-items: center;
+        }
+        .mode-button {
+            padding: 20px;
+            font-size: 18px;
+            background-color: #61dafb;
+            border: none;
+            cursor: pointer;
+            border-radius: 8px;
+            width: 180px; /* Ensure buttons are the same width */
+        }
+
+    </style>
+</head>
+<body>
+    <div class="mode-container">
+        <h1>Select Mode</h1>
+        <div class="button-grid">
+            <button class="mode-button" onclick="selectMode('avatar_aang')">Avatar Aang</button>
+            <button class="mode-button" onclick="selectMode('got')">Game of Thrones</button>
+            <button class="mode-button" onclick="selectMode('doctor_who')">Doctor Who</button>
+            <button class="mode-button" onclick="selectMode('gravity_falls')">Gravity Falls</button>
+            <button class="mode-button" onclick="selectMode('harry_potter')">Harry Potter</button>
+            <button class="mode-button" onclick="selectMode('ht_transilvania')">Hotel Transylvania</button>
+            <button class="mode-button" onclick="selectMode('hunger_games')">Hunger Games</button>
+            <button class="mode-button" onclick="selectMode('my_little_pony')">My Little Pony</button>
+            <button class="mode-button" onclick="selectMode('witch')">W.I.T.C.H.></button>
+            <button class="mode-button" onclick="selectMode('narnia')">The Chronicles of Narnia</button>
+            <button class="mode-button" onclick="selectMode('pirates_carribean')">Pirates of Carribean</button>
+            <button class="mode-button" onclick="selectMode('winx')">WINX></button>
+            <button class="mode-button" onclick="selectMode('star_vs_forces_evil')">Star vs. forces of evil</button>
+            <button class="mode-button" onclick="selectMode('stranger_things')">Stranger Things</button>
+        </div>
+    </div>
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io('http://192.168.50.137:3000'); // Update with your server address
+
+        // Check if the game state is already set
+        socket.on('gameState', (state) => {
+            // If gameState is set, redirect to game page
+
+            window.location.href = `/game?mode=${state.selectedMode}&level=${state.level}`;
+        });
+
+        function selectMode(mode) {
+            // Redirect to the game page with the selected mode as a query parameter
+            window.location.href = `/level_selection.html?mode=${mode}`;
+        }
+        window.addEventListener('beforeunload', () => {
+            socket.disconnect();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Button Game with Special Container</title>
+    <style>
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background: #0000ff;
+            /* Fallback blue background */
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><rect width="100%" height="100%" fill="%2300bfff"/><circle cx="50" cy="50" r="40" fill="white" opacity="0.2"/><circle cx="150" cy="120" r="60" fill="white" opacity="0.3"/><circle cx="300" cy="200" r="50" fill="white" opacity="0.2"/><rect x="80" y="220" width="150" height="80" fill="white" opacity="0.1"/><rect x="400" y="50" width="120" height="90" fill="white" opacity="0.1"/><line x1="50" y1="300" x2="500" y2="400" stroke="white" stroke-width="3" opacity="0.2"/><line x1="100" y1="50" x2="600" y2="150" stroke="white" stroke-width="2" opacity="0.2"/></svg>');
+            background-size: cover;
+            background-repeat: no-repeat;
+        }
+
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin: 5cm;
+        }
+
+        .image-button {
+            width: 150px;
+            height: 200px;
+            margin: 10px;
+            background-size: contain;
+            /* Ensures the image fits inside the container */
+            background-repeat: no-repeat;
+            background-position: center;
+            /* Centers the image within the container */
+            border: none;
+            cursor: pointer;
+        }
+
+        /* New container for the first clicked image */
+        .selected-image-container {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 120px;
+            height: 120px;
+            border: 2px solid blue;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: white;
+            background-size: contain;
+            /* Ensures the image fits inside the container */
+            background-repeat: no-repeat;
+            /* Prevents image repetition */
+            background-position: center;
+            /* Centers the image within the container */
+
+        }
+
+        .selected-image {
+            width: 100px;
+            height: 100px;
+            background-size: cover;
+            border: none;
+        }
+
+        .button-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 10px;
+        }
+
+        .image-name {
+            width: 100px;
+            color: white;
+            font-family: Arial, sans-serif;
+            font-size: 14px;
+            text-align: center;
+            overflow:hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Add styles for the Superguess button */
+        .superguess-button {
+            position: absolute;
+            top: 150px;
+            right: 10px;
+            padding: 10px;
+            font-size: 16px;
+            background-color: orange;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .superguess-button:hover {
+            background-color: darkorange;
+        }
+            /* Add styles for the Superguess button */
+            .change-button {
+            position: absolute;
+            top: 250px;
+            right: 10px;
+            padding: 10px;
+            font-size: 16px;
+            background-color: orange;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .change-button:hover {
+            background-color: darkorange;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- New container for the first clicked image -->
+    <div class="selected-image-container" id="selected-image-container"></div>
+    <!-- Add the Superguess button -->
+    <button class="superguess-button" id="superguess-btn">Superguess</button>
+    <!-- Add the Change mode button -->
+    <button class="change-button" id="change-btn">Change mode</button>
+    <div class="container" id="game-container"></div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        // Function to get query parameter (mode in this case)
+        function getQueryParam(param) {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get(param);
+        }
+
+        const mode = getQueryParam('mode');  // Get the mode from URL
+        const level = getQueryParam('level');
+        const modeLevels = {
+                'avatar_aang': { easy: 6, medium: 12, hard: 24},
+                'got': { easy: 8, medium: 16, hard: 24 },
+                'doctor_who': { easy: 5, medium: 10, hard: 15 },
+                'gravity_falls': { easy: 4, medium: 8, hard: 12 },
+                'harry_potter': { easy: 7, medium: 14, hard: 21 },
+                'ht_transilvania': { easy: 5, medium: 10, hard: 15 },
+                'hunger_games': { easy: 6, medium: 12, hard: 18 },
+                'my_little_pony': { easy: 3, medium: 6, hard: 9 },
+                'witch': { easy: 4, medium: 8, hard: 12 },
+                'narnia': { easy: 5, medium: 10, hard: 15 },
+                'pirates_carribean': { easy: 6, medium: 12, hard: 18 },
+                'winx': { easy: 4, medium: 8, hard: 12 },
+                'star_vs_forces_evil': { easy: 5, medium: 10, hard: 15 },
+                'stranger_things': { easy: 7, medium: 14, hard: 21 }
+            };
+
+        let superguessMode = false; // Track if superguess mode is active
+        // Function to fetch image list based on the mode (folder name)
+        function fetchImageList() {
+            return fetch(`/${mode}`)
+                .then(response => response.json())
+                .catch(error => console.error('Error fetching image list:', error));
+        }
+
+        // Function to create image buttons
+        function createImageButtons(images) {
+            const container = document.getElementById('game-container');
+            const selectedImageContainer = document.getElementById('selected-image-container');
+            let firstImageSelected = false; // Track if the first image has been selected
+            container.innerHTML = ''; // Clear the container
+            let calc_black_buttons = 0;
+            const selectedImages = new Set(); // To keep track of disabled images
+            const limit = modeLevels[mode][level]
+            images.slice(0, limit).forEach(imageFile => {
+                // Dynamically create the URL for each image
+                const imageUrl = `/${mode}/${imageFile}`;
+                const imageName = imageFile // Extract the name without the extension
+                    .split('.')[0] // Remove file extension
+                    .replace(/_/g, ' ') // Replace underscores with spaces
+                    .split(' ') // Split into words by spaces
+                    .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()) // Capitalize first letter of each word
+                    .join(' '); // Join words back into a single string
+
+                // Create a container for button + image name
+                const buttonContainer = document.createElement('div');
+                buttonContainer.className = 'button-container';
+
+                // Create the image button
+                const button = document.createElement('button');
+                button.className = 'image-button';
+
+                button.style.backgroundImage = `url(${imageUrl})`;
+                // When button is clicked, handle normal selection or superguess
+                button.addEventListener('click', function () {
+                    if (superguessMode) {
+                        // If superguess mode is active, treat this as the superguess
+                        const superguessImage = new Array(imageFile);
+                        socket.emit('guess', superguessImage); // Emit the superguess event to the server
+                        superguessMode = false; // Turn off superguess mode after selecting
+                        document.getElementById('superguess-btn').disabled = false; // Re-enable the superguess button
+                    } else if (!firstImageSelected) { // When button is clicked, change behavior based on first selection
+                        // Place the first clicked image in the selected image container
+                        selectedImageContainer.style.backgroundImage = `url(${imageUrl})`;
+                        firstImageSelected = true;
+                        socket.emit('selectPicture', imageFile);
+                    } else {
+                        // Toggle black background only after first image has been selected
+                        if (!this.classList.contains('filtered')) {
+                            this.style.filter = 'grayscale(100%) brightness(27%)'; // Apply both grayscale and dark filter
+                            this.classList.add('filtered');
+                            calc_black_buttons++;
+                            selectedImages.add(imageFile); // Track the selected image
+                        } else {
+                            calc_black_buttons--;
+                            this.style.filter = '';
+                            this.classList.remove('filtered');
+                            selectedImages.delete(imageFile); // Remove from selected images
+                        }
+                    }
+                    if (calc_black_buttons >= limit - 1) {
+                        const remainingImages = images.slice(0, limit).filter(image => !selectedImages.has(image));
+                        socket.emit('guess', remainingImages); // Send remaining images to the server
+                    }
+                });
+
+                // Create the image name label
+                const imageNameLabel = document.createElement('div');
+                imageNameLabel.className = 'image-name';
+                imageNameLabel.textContent = imageName; // Set the name below the button
+
+                // Append button and name to the button container
+                buttonContainer.appendChild(button);
+                buttonContainer.appendChild(imageNameLabel);
+                container.appendChild(buttonContainer);
+            });
+        }
+
+        const socket = io('http://192.168.50.137:3000');
+
+        // Start the game and fetch images
+        // Listen for the 'startGame' event from the server
+        socket.on('globalstartGame', (message) => {
+            console.log(message);
+            socket.emit('startGame', mode);
+        });
+        socket.on('disconnectionAlert', () => {
+            document.body.innerHTML += '<div id="overlay_wait">Waiting for second player...</div>';
+            const overlay = document.getElementById('overlay_wait');
+
+            // Apply CSS styles to the overlay element
+            overlay.style.cssText = `
+                position: fixed;
+                top: 0; 
+                left: 0; 
+                right: 0; 
+                bottom: 0;
+                background: rgba(0, 0, 0, 0.7);
+                color: white;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 24px;
+                z-index: 1000;
+            `;
+                // alert('There are too many players')
+        })
+        socket.on('playerArrived', () => {
+            const overlay_wait = document.getElementById('overlay_wait')
+            if (overlay_wait) {
+                overlay_wait.remove()
+            }
+        })
+
+        socket.on('tooMuchAlert', () => {
+            document.body.innerHTML += '<div id="overlay_much_players">There are too much players, game cannot start...</div>';
+            const overlay = document.getElementById('overlay_much_players');
+
+            // Apply CSS styles to the overlay element
+            overlay.style.cssText = `
+                position: fixed;
+                top: 0; 
+                left: 0; 
+                right: 0; 
+                bottom: 0;
+                background: rgba(0, 0, 0, 0.7);
+                color: white;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 24px;
+                z-index: 1000;
+            `;
+                // alert('There are too many players')
+        })
+        socket.on('extraPlayerDisconnect', () => {
+            const overlay_much = document.getElementById('overlay_much_players')
+            if (overlay_much){
+                overlay_much.remove()
+            }
+        })
+        socket.on('setImages', function (images) {
+            // const shuffledImages = shuffleImages(images);
+            createImageButtons(images);
+        });
+        // Check the final guess
+        socket.on('gameResult', function (result) {
+            alert(result);
+        });
+
+        // Function to submit the guess (could be tied to a button)
+        function guessImage(imageFile) {
+            socket.emit('guess', imageFile);
+        }
+        // Function to activate superguess mode
+        const superguessBtn = document.getElementById('superguess-btn');
+        superguessBtn.addEventListener('click', function () {
+            superguessMode = true; // Enable superguess mode
+            superguessBtn.disabled = true; // Disable the button to prevent multiple superguesses
+        });
+
+        // Function to change mode
+        const changeBtn = document.getElementById('change-btn');
+        changeBtn.addEventListener('click', () => {
+            // Notify the server that a change mode event has been triggered
+            socket.emit('changeModeInitiated');
+            window.location.href = `/`;
+        });
+
+    // Listen for the disable notification from the server
+    socket.on('disablePage', () => {
+        // Disable the page by preventing interaction
+        document.body.innerHTML += '<div class="overlay">Waiting for player to select mode...</div>';
+        document.querySelector('.overlay').style.cssText = `
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            z-index: 1000;
+        `;
+    });
+
+    socket.on('enablePage', (gameState =>{
+        document.querySelectorAll('.overlay').forEach(overlay => {
+            overlay.remove(); // Removes each element with the 'overlay' class
+            window.location.href = `/game?mode=${gameState.selectedMode}&level=${gameState.level}`;
+        });
+
+    }))
+    </script>
+</body>
+
+</html>

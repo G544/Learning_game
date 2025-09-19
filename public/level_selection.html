@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Select Level</title>
+    <style>
+        body { display: flex; justify-content: center; align-items: center; min-height: 100vh; background-color: #282c34; color: white; font-family: Arial, sans-serif; }
+        .level-container { display: flex; flex-direction: column; align-items: center; }
+        .level-button { padding: 20px; margin: 10px; font-size: 18px; background-color: #61dafb; border: none; cursor: pointer; border-radius: 8px; }
+        .level-button:hover { background-color: #21a1f1; }
+    </style>
+</head>
+<body>
+    <div class="level-container">
+        <h1 id="mode-title">Select Level</h1>
+        <button class="level-button" onclick="selectLevel('easy')">Easy</button>
+        <button class="level-button" onclick="selectLevel('medium')">Medium</button>
+        <button class="level-button" onclick="selectLevel('hard')">Hard</button>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io('http://192.168.50.137:3000'); // Update with your server address
+
+        // Retrieve the selected mode from the URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const selectedMode = urlParams.get('mode');
+
+        // Set the page title or header with the selected mode
+        document.getElementById('mode-title').innerText = `Select Level for ${selectedMode}`;
+
+        // Define the available levels for each mode
+        const modeLevels = {
+                'avatar_aang': { easy: 6, medium: 12, hard: 20 },
+                'got': { easy: 8, medium: 16, hard: 24 },
+                'doctor_who': { easy: 5, medium: 10, hard: 15 },
+                'gravity_falls': { easy: 4, medium: 8, hard: 12 },
+                'harry_potter': { easy: 7, medium: 14, hard: 21 },
+                'ht_transilvania': { easy: 5, medium: 10, hard: 15 },
+                'hunger_games': { easy: 6, medium: 12, hard: 18 },
+                'my_little_pony': { easy: 3, medium: 6, hard: 9 },
+                'witch': { easy: 4, medium: 8, hard: 12 },
+                'narnia': { easy: 5, medium: 10, hard: 15 },
+                'pirates_carribean': { easy: 6, medium: 12, hard: 18 },
+                'winx': { easy: 4, medium: 8, hard: 12 },
+                'star_vs_forces_evil': { easy: 5, medium: 10, hard: 15 },
+                'stranger_things': { easy: 7, medium: 14, hard: 21 }
+            };
+
+
+        // Enable/disable level buttons based on mode availability
+        function updateAvailableLevels() {
+            const availableLevels = modeLevels[selectedMode];
+            document.querySelectorAll('.level-button').forEach(button => {
+                const level = button.getAttribute('onclick').match(/'(\w+)'/)[1];
+                if (!availableLevels[level]) {
+                    button.disabled = true;
+                    button.style.opacity = '0.5';
+                }
+            });
+        }
+
+        updateAvailableLevels();
+
+        // Function to navigate to the game page with mode and level parameters
+        function selectLevel(level) {
+            const gameState = {selectedMode, level };
+            socket.emit('setGameState', gameState);
+            window.location.href = `/game?mode=${selectedMode}&level=${level}`;
+        }
+        
+    </script>
+</body>
+</html>
